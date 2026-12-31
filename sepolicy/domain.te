@@ -10,3 +10,14 @@ get_prop(mediacodec, mtk_property_type)
 get_prop(surfaceflinger, mtk_property_type)
 get_prop(wificond, mtk_wifi_prop)
 get_prop(netd, mtk_wifi_prop)
+
+# Non-Treble passthrough camera.provider@2.4-impl runs inside cameraserver and mediaserver (Cam1)
+allow cameraserver camera_device:chr_file rw_file_perms;
+allow cameraserver M4U_device_device:chr_file rw_file_perms;
+allow cameraserver devmap_device:chr_file rw_file_perms;
+allow cameraserver graphics_device:chr_file rw_file_perms;
+
+allow mediaserver camera_device:chr_file rw_file_perms;
+allow mediaserver M4U_device_device:chr_file rw_file_perms;
+allow mediaserver devmap_device:chr_file rw_file_perms;
+allow mediaserver graphics_device:chr_file rw_file_perms;

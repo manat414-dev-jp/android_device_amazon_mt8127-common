@@ -88,3 +88,6 @@
 /sys/block/mmcblk0/queue/scheduler                              u:object_r:perf_control_sysfs:s0
 /sys/devices/platform/battery_meter(/.*)?                       u:object_r:sysfs_batteryinfo:s0
 /sys/devices/platform/mt-battery(/.*)?                          u:object_r:sysfs_batteryinfo:s0
+
+# Kernel 3.10 sysfs label for lmkd minfree writes (AOSP public/lmkd.te:22)
+/sys/module/lowmemorykiller(/.*)?                               -- u:object_r:sysfs_lowmemorykiller:s0

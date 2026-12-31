@@ -1,0 +1,109 @@
+diff --git a/camera/device/1.0/default/CameraDevice.cpp b/camera/device/1.0/default/CameraDevice.cpp
+index 116963b..06b3122 100644
+--- a/camera/device/1.0/default/CameraDevice.cpp
++++ b/camera/device/1.0/default/CameraDevice.cpp
+@@ -17,6 +17,7 @@
+ #define LOG_TAG "CamDev@1.0-impl"
+ #include <hardware/camera.h>
+ #include <hardware/gralloc1.h>
++#include <atomic>
+ #include <hidlmemory/mapping.h>
+ #include <log/log.h>
+ #include <utils/Trace.h>
+@@ -36,6 +37,24 @@ using ::android::hardware::graphics::common::V1_0::PixelFormat;
+ 
+ HandleImporter CameraDevice::sHandleImporter;
+ 
++// Fallback for legacy MTK HAL1 blobs (e.g. libcam.client.so PrvCbImgBuf::alloc)
++// that omit `user` (passing NULL) when calling requestMemory/callbacks.
++static std::atomic<CameraDevice*> sActiveDevice(nullptr);
++
++static CameraDevice* resolveCameraDevice(const char* fn, void* user) {
++    if (user != nullptr) {
++        return static_cast<CameraDevice*>(user);
++    }
++    CameraDevice* active = sActiveDevice.load(std::memory_order_acquire);
++    if (active != nullptr) {
++        ALOGW("%s: null user pointer from camera HAL; using active CameraDevice %p",
++              fn, active);
++    } else {
++        ALOGE("%s: null user pointer from camera HAL and no active CameraDevice!", fn);
++    }
++    return active;
++}
++
+ Status CameraDevice::getHidlStatus(const int& status) {
+     switch (status) {
+         case 0: return Status::OK;
+@@ -118,6 +137,8 @@ CameraDevice::~CameraDevice() {
+         ALOGW("%s: camera %s is deleted while open", __FUNCTION__, mCameraId.c_str());
+         closeLocked();
+     }
++    CameraDevice* expected = this;
++    sActiveDevice.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
+     mHalPreviewWindow.cleanUpCirculatingBuffers();
+ }
+ 
+@@ -361,8 +382,8 @@ CameraDevice::CameraHeapMemory::~CameraHeapMemory() {
+ // shared memory methods
+ camera_memory_t* CameraDevice::sGetMemory(int fd, size_t buf_size, uint_t num_bufs, void *user) {
+     ALOGV("%s", __FUNCTION__);
+-    CameraDevice* object = static_cast<CameraDevice*>(user);
+-    if (object->mDeviceCallback == nullptr) {
++    CameraDevice* object = resolveCameraDevice(__FUNCTION__, user);
++    if (object == nullptr || object->mDeviceCallback == nullptr) {
+         ALOGE("%s: camera HAL request memory while camera is not opened!", __FUNCTION__);
+         return nullptr;
+     }
+@@ -412,8 +433,8 @@ void CameraDevice::sPutMemory(camera_memory_t *data) {
+ // Callback forwarding methods
+ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user) {
+     ALOGV("%s", __FUNCTION__);
+-    CameraDevice* object = static_cast<CameraDevice*>(user);
+-    if (object->mDeviceCallback != nullptr) {
++    CameraDevice* object = resolveCameraDevice(__FUNCTION__, user);
++    if (object != nullptr && object->mDeviceCallback != nullptr) {
+         object->mDeviceCallback->notifyCallback((NotifyCallbackMsg) msg_type, ext1, ext2);
+     }
+ }
+@@ -421,7 +442,10 @@ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void
+ void CameraDevice::sDataCb(int32_t msg_type, const camera_memory_t *data, unsigned int index,
+         camera_frame_metadata_t *metadata, void *user) {
+     ALOGV("%s", __FUNCTION__);
+-    CameraDevice* object = static_cast<CameraDevice*>(user);
++    CameraDevice* object = resolveCameraDevice(__FUNCTION__, user);
++    if (object == nullptr) {
++        return;
++    }
+     sp<CameraHeapMemory> mem(static_cast<CameraHeapMemory*>(data->handle));
+     if (index >= mem->mNumBufs) {
+         ALOGE("%s: invalid buffer index %d, max allowed is %d", __FUNCTION__,
+@@ -533,7 +557,10 @@ void CameraDevice::handleCallbackTimestamp(
+ void CameraDevice::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_type,
+         const camera_memory_t *data, unsigned index, void *user) {
+     ALOGV("%s", __FUNCTION__);
+-    CameraDevice* object = static_cast<CameraDevice*>(user);
++    CameraDevice* object = resolveCameraDevice(__FUNCTION__, user);
++    if (object == nullptr) {
++        return;
++    }
+     // Start refcounting the heap object from here on.  When the clients
+     // drop all references, it will be destroyed (as well as the enclosed
+     // MemoryHeapBase.
+@@ -716,6 +743,7 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
+     }
+ #endif
+ 
++    sActiveDevice.store(this, std::memory_order_release);
+     if (mDevice->ops->set_callbacks) {
+         mDevice->ops->set_callbacks(mDevice,
+                 sNotifyCb, sDataCb, sDataCbTimestamp, sGetMemory, this);
+@@ -1060,6 +1088,8 @@ void CameraDevice::closeLocked() {
+         }
+         mDevice = nullptr;
+     }
++    CameraDevice* expected = this;
++    sActiveDevice.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
+ }
+ 
+ }  // namespace implementation

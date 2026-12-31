@@ -3,6 +3,14 @@
 # Standard states (none, adb, accessory*, audio_source*) are handled by /init.usb.rc
 # when sys.usb.configfs=0; only MT8127-specific MTP/PTP/charging states are defined here.
 
+on fs
+    # Route "adb" through FunctionFS (android.c embeds f_fs.c; Oreo adbd requires /dev/usb-ffs/adb/ep0)
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+
 on boot
     write /sys/class/android_usb/android0/iManufacturer ${ro.product.manufacturer}
     write /sys/class/android_usb/android0/idVendor ${ro.usb.vid}

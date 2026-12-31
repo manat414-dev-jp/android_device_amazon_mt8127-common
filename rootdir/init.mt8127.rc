@@ -127,8 +127,9 @@ on fs
 
 on post-fs
     swapon_all /fstab.mt8127
-    # Swap in 1 page at a time for low-RAM responsiveness
+    # Swap in 1 page at a time for low-RAM responsiveness; favor ZRAM over page cache drops
     write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/swappiness 100
 
 on post-fs-data
     # NVRAM (restricted vs cm14's 0777; TODO: verify runtime access for audio/wifi/bt)
@@ -247,9 +248,10 @@ on property:init.svc.bootanim=stopped
     write /proc/bootprof "BOOT_Animation:END"
 
 on property:sys.boot_completed=1
-    write /sys/kernel/mm/ksm/pages_to_scan 100
-    write /sys/kernel/mm/ksm/sleep_millisecs 700
-    write /sys/kernel/mm/ksm/run 1
+    # Disable KSM on 1 GB Cortex-A7 (stops background CPU scanning / wakeup overhead)
+    write /sys/kernel/mm/ksm/run 0
+    # Tune eMMC read-ahead for 1 GB low-RAM I/O
+    write /sys/block/mmcblk0/queue/read_ahead_kb 128
 
 on property:persist.sys.uart.klog.enable=y
     write /sys/mtuart/conse 1

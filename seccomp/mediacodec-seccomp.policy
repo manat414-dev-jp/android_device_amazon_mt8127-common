@@ -19,4 +19,5 @@ connect: 1
 recvfrom: 1
 writev: 1
 ppoll: 1
+pselect6: 1
 shutdown: 1

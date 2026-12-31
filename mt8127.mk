@@ -209,15 +209,22 @@ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
 # Recovery/early-boot USB & FunctionFS defaults (available before /system is mounted)
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
     ro.usb.vid=18d1 \
+    ro.usb.pid.mtp.adb=4ee2 \
     ro.usb.pid.adb=4ee7 \
+    persist.sys.usb.config=mtp,adb \
     sys.usb.ffs.aio_compat=true \
     persist.adb.nonblocking_ffs=0
 
+# Drop safe unused AOSP/LOS apps on 1 GB Wi-Fi-only tablet (keep TeleService/Telecom/TelephonyProvider)
+PRODUCT_PACKAGES += \
+    RemoveAustinBloat
+
 # 1 GB RAM / Low-RAM tuning
-# Place Dalvik heap overrides BEFORE go_defaults.mk because build.prop keeps the FIRST
-# occurrence of duplicate keys. Dropped tablet-7in-hdpi-1024-dalvik-heap.mk (80m/384m),
-# which previously shadowed our stock-matched 96m/256m tuning.
+# Place Dalvik heap overrides & ro.carrier BEFORE go_defaults.mk / generic_no_telephony.mk
+# because build.prop keeps the FIRST occurrence of duplicate keys.
+# Dropped tablet-7in-hdpi-1024-dalvik-heap.mk (80m/384m), which previously shadowed 96m/256m.
 PRODUCT_PROPERTY_OVERRIDES += \
+    ro.carrier=wifi-only \
     ro.config.low_ram=true \
     dalvik.vm.heapstartsize=8m \
     dalvik.vm.heapgrowthlimit=96m \
