@@ -73,7 +73,7 @@ on init
     chown system graphics /dev/sw_sync
     chmod 0666 /dev/ion
     chmod 0660 /dev/MTK_SMI
-    chown system media /dev/MTK_SMI
+    chown system drmrpc /dev/MTK_SMI
     chmod 0660 /dev/mtk_sched
     chown system media /dev/mtk_sched
     chmod 0660 /dev/mtk_disp

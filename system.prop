@@ -3,6 +3,9 @@
 
 # Graphics (Mali-450 MP Utgard r4p0, OpenGL ES 2.0)
 ro.opengles.version=131072
+# Disable HWUI partial updates to avoid SwapBehavior::Preserved DRAM readback
+# on TBDR Mali-450 r4p0 (lacks EGL_EXT_buffer_age / EGL_KHR_partial_update).
+debug.hwui.use_partial_updates=false
 # Screen-off ColorFade animation is disabled via config_animateScreenLights=false in config.xml
 
 # Audio

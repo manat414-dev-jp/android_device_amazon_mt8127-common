@@ -1,22 +1,26 @@
 diff --git a/camera/device/1.0/default/CameraDevice.cpp b/camera/device/1.0/default/CameraDevice.cpp
-index 116963b..06b3122 100644
+index 116963b..e6570ef 100644
 --- a/camera/device/1.0/default/CameraDevice.cpp
 +++ b/camera/device/1.0/default/CameraDevice.cpp
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,9 @@
  #define LOG_TAG "CamDev@1.0-impl"
  #include <hardware/camera.h>
  #include <hardware/gralloc1.h>
 +#include <atomic>
++#include <cstddef>
++#include <cstring>
  #include <hidlmemory/mapping.h>
  #include <log/log.h>
  #include <utils/Trace.h>
-@@ -36,6 +37,24 @@ using ::android::hardware::graphics::common::V1_0::PixelFormat;
+@@ -36,6 +39,26 @@ using ::android::hardware::graphics::common::V1_0::PixelFormat;
  
  HandleImporter CameraDevice::sHandleImporter;
  
 +// Fallback for legacy MTK HAL1 blobs (e.g. libcam.client.so PrvCbImgBuf::alloc)
 +// that omit `user` (passing NULL) when calling requestMemory/callbacks.
 +static std::atomic<CameraDevice*> sActiveDevice(nullptr);
++
++static void sNoopNativeBufferRef(void*) {}
 +
 +static CameraDevice* resolveCameraDevice(const char* fn, void* user) {
 +    if (user != nullptr) {
@@ -35,7 +39,7 @@ index 116963b..06b3122 100644
  Status CameraDevice::getHidlStatus(const int& status) {
      switch (status) {
          case 0: return Status::OK;
-@@ -118,6 +137,8 @@ CameraDevice::~CameraDevice() {
+@@ -118,6 +141,8 @@ CameraDevice::~CameraDevice() {
          ALOGW("%s: camera %s is deleted while open", __FUNCTION__, mCameraId.c_str());
          closeLocked();
      }
@@ -44,7 +48,88 @@ index 116963b..06b3122 100644
      mHalPreviewWindow.cleanUpCirculatingBuffers();
  }
  
-@@ -361,8 +382,8 @@ CameraDevice::CameraHeapMemory::~CameraHeapMemory() {
+@@ -137,8 +162,10 @@ void CameraDevice::setConnectionStatus(bool connected) {
+ 
+ void CameraDevice::CameraPreviewWindow::cleanUpCirculatingBuffers() {
+     Mutex::Autolock _l(mLock);
+-    for (auto pair : mCirculatingBuffers) {
+-        sHandleImporter.freeBuffer(pair.second);
++    for (auto& pair : mCirculatingBuffers) {
++        if (pair.second != nullptr) {
++            sHandleImporter.freeBuffer(pair.second->handle);
++        }
+     }
+     mCirculatingBuffers.clear();
+     mBufferIdMap.clear();
+@@ -171,11 +198,46 @@ int CameraDevice::sDequeueBuffer(struct preview_stream_ops* w,
+                         s = Status::INTERNAL_ERROR;
+                         return;
+                     } else {
+-                        object->mCirculatingBuffers[bufferId] = importedBuf;
+-                        object->mBufferIdMap[&(object->mCirculatingBuffers[bufferId])] = bufferId;
++                        static_assert(offsetof(CameraNativeWindowBuffer, common.incRef) == 24,
++                                      "incRef offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, common.decRef) == 28,
++                                      "decRef offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, width) == 32,
++                                      "width offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, height) == 36,
++                                      "height offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, stride) == 40,
++                                      "stride offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, format) == 44,
++                                      "format offset mismatch");
++                        static_assert(offsetof(CameraNativeWindowBuffer, handle) == 60,
++                                      "handle offset mismatch");
++                        std::unique_ptr<CameraNativeWindowBuffer> wrapper(
++                                new CameraNativeWindowBuffer());
++                        memset(wrapper.get(), 0, sizeof(*wrapper));
++                        wrapper->common.magic = 0x5f626672;  // ANDROID_NATIVE_BUFFER_MAGIC ("_bfr")
++                        wrapper->common.version = sizeof(CameraNativeWindowBuffer);
++                        wrapper->common.incRef = sNoopNativeBufferRef;
++                        wrapper->common.decRef = sNoopNativeBufferRef;
++                        wrapper->width = object->mWidth;
++                        wrapper->height = object->mHeight;
++                        wrapper->stride = strd;
++                        wrapper->format = object->mFormat;
++                        wrapper->usage_deprecated = object->mUsage;
++                        wrapper->layerCount = 1;
++                        wrapper->handle = importedBuf;
++                        buffer_handle_t* handlePtr = &wrapper->handle;
++                        object->mCirculatingBuffers[bufferId] = std::move(wrapper);
++                        object->mBufferIdMap[handlePtr] = bufferId;
+                     }
+                 }
+-                *buffer = &(object->mCirculatingBuffers[bufferId]);
++                CameraNativeWindowBuffer* anb = object->mCirculatingBuffers[bufferId].get();
++                anb->width = object->mWidth;
++                anb->height = object->mHeight;
++                anb->stride = strd;
++                anb->format = object->mFormat;
++                anb->usage_deprecated = object->mUsage;
++                *buffer = &anb->handle;
+                 *stride = strd;
+             }
+         });
+@@ -226,6 +288,9 @@ int CameraDevice::sSetBuffersGeometry(struct preview_stream_ops* w,
+     }
+ 
+     object->cleanUpCirculatingBuffers();
++    object->mWidth = width;
++    object->mHeight = height;
++    object->mFormat = format;
+     return getStatusT(
+             object->mPreviewCallback->setBuffersGeometry(width, height, (PixelFormat) format));
+ }
+@@ -259,6 +324,7 @@ int CameraDevice::sSetUsage(struct preview_stream_ops* w, int usage) {
+     }
+ 
+     object->cleanUpCirculatingBuffers();
++    object->mUsage = usage;
+     return getStatusT(object->mPreviewCallback->setUsage((BufferUsage)usage));
+ }
+ 
+@@ -361,8 +427,8 @@ CameraDevice::CameraHeapMemory::~CameraHeapMemory() {
  // shared memory methods
  camera_memory_t* CameraDevice::sGetMemory(int fd, size_t buf_size, uint_t num_bufs, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -55,7 +140,7 @@ index 116963b..06b3122 100644
          ALOGE("%s: camera HAL request memory while camera is not opened!", __FUNCTION__);
          return nullptr;
      }
-@@ -412,8 +433,8 @@ void CameraDevice::sPutMemory(camera_memory_t *data) {
+@@ -412,8 +478,8 @@ void CameraDevice::sPutMemory(camera_memory_t *data) {
  // Callback forwarding methods
  void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -66,7 +151,7 @@ index 116963b..06b3122 100644
          object->mDeviceCallback->notifyCallback((NotifyCallbackMsg) msg_type, ext1, ext2);
      }
  }
-@@ -421,7 +442,10 @@ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void
+@@ -421,7 +487,10 @@ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void
  void CameraDevice::sDataCb(int32_t msg_type, const camera_memory_t *data, unsigned int index,
          camera_frame_metadata_t *metadata, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -78,7 +163,7 @@ index 116963b..06b3122 100644
      sp<CameraHeapMemory> mem(static_cast<CameraHeapMemory*>(data->handle));
      if (index >= mem->mNumBufs) {
          ALOGE("%s: invalid buffer index %d, max allowed is %d", __FUNCTION__,
-@@ -533,7 +557,10 @@ void CameraDevice::handleCallbackTimestamp(
+@@ -533,7 +602,10 @@ void CameraDevice::handleCallbackTimestamp(
  void CameraDevice::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_type,
          const camera_memory_t *data, unsigned index, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -90,7 +175,7 @@ index 116963b..06b3122 100644
      // Start refcounting the heap object from here on.  When the clients
      // drop all references, it will be destroyed (as well as the enclosed
      // MemoryHeapBase.
-@@ -716,6 +743,7 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
+@@ -716,6 +788,7 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
      }
  #endif
  
@@ -98,7 +183,7 @@ index 116963b..06b3122 100644
      if (mDevice->ops->set_callbacks) {
          mDevice->ops->set_callbacks(mDevice,
                  sNotifyCb, sDataCb, sDataCbTimestamp, sGetMemory, this);
-@@ -1060,6 +1088,8 @@ void CameraDevice::closeLocked() {
+@@ -1060,6 +1133,8 @@ void CameraDevice::closeLocked() {
          }
          mDevice = nullptr;
      }
@@ -107,3 +192,58 @@ index 116963b..06b3122 100644
  }
  
  }  // namespace implementation
+diff --git a/camera/device/1.0/default/CameraDevice_1_0.h b/camera/device/1.0/default/CameraDevice_1_0.h
+index 2b35a73..c7b7254 100644
+--- a/camera/device/1.0/default/CameraDevice_1_0.h
++++ b/camera/device/1.0/default/CameraDevice_1_0.h
+@@ -17,6 +17,8 @@
+ #ifndef ANDROID_HARDWARE_CAMERA_DEVICE_V1_0_CAMERADEVICE_H
+ #define ANDROID_HARDWARE_CAMERA_DEVICE_V1_0_CAMERADEVICE_H
+ 
++#include <cstdint>
++#include <memory>
+ #include <unordered_map>
+ #include "utils/Mutex.h"
+ #include "utils/SortedVector.h"
+@@ -147,6 +149,28 @@ private:
+ 
+     camera_device_t* mDevice = nullptr;
+ 
++    // Layout matches ANativeWindowBuffer so legacy MTK HAL1 blobs (e.g.
++    // libcam.client.so StreamImgBuf) that compute container_of(buffer_handle_t*,
++    // ANativeWindowBuffer, handle) via (ptr - 60) see valid incRef/decRef/dims.
++    struct CameraNativeBase {
++        int magic;
++        int version;
++        void* reserved[4];
++        void (*incRef)(void* base);
++        void (*decRef)(void* base);
++    };
++    struct CameraNativeWindowBuffer {
++        CameraNativeBase common;
++        int width;
++        int height;
++        int stride;
++        int format;
++        int usage_deprecated;
++        uintptr_t layerCount;
++        void* reserved[1];
++        buffer_handle_t handle;
++    };
++
+     void initHalPreviewWindow();
+     struct CameraPreviewWindow : public preview_stream_ops {
+         // Called when we expect buffer will be re-allocated
+@@ -154,7 +178,11 @@ private:
+ 
+         Mutex mLock;
+         sp<ICameraDevicePreviewCallback> mPreviewCallback = nullptr;
+-        std::unordered_map<uint64_t, buffer_handle_t> mCirculatingBuffers;
++        int mWidth = 0;
++        int mHeight = 0;
++        int mFormat = 0;
++        int mUsage = 0;
++        std::unordered_map<uint64_t, std::unique_ptr<CameraNativeWindowBuffer>> mCirculatingBuffers;
+         std::unordered_map<buffer_handle_t*, uint64_t> mBufferIdMap;
+     } mHalPreviewWindow;
+ 

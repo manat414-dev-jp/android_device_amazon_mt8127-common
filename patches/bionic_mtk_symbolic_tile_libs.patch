@@ -1,0 +1,25 @@
+diff --git a/linker/linker.cpp b/linker/linker.cpp
+index 620e189..de34903 100644
+--- a/linker/linker.cpp
++++ b/linker/linker.cpp
+@@ -3358,6 +3358,20 @@ bool soinfo::prelink_image() {
+         get_realpath(), soname_);
+     // Don't call add_dlwarning because a missing DT_SONAME isn't important enough to show in the UI
+   }
++#if !defined(__LP64__)
++  // MediaTek Lollipop blobs libdpframework.so and libcamdrv.so both export
++  // 20 colliding tile_*/tpipe_* symbols with incompatible struct layouts
++  // (772 B vs 648 B TILE_FUNC_BLOCK_STRUCT) and omit DT_SYMBOLIC. In Oreo's
++  // local_group BFS lookup they cross-bind each other's GOT entries (e.g.
++  // libdpframework.so!tile_cal_main -> libcamdrv.so), corrupting tile state
++  // and wedging MDP-0 in DpPath::onConfigTile(). Resolve their own symbols
++  // locally first, matching Lollipop linker behavior.
++  if (soname_ != nullptr &&
++      (strcmp(soname_, "libdpframework.so") == 0 ||
++       strcmp(soname_, "libcamdrv.so") == 0)) {
++    has_DT_SYMBOLIC = true;
++  }
++#endif
+   return true;
+ }
+ 
