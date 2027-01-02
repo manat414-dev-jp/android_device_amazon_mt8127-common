@@ -127,3 +127,13 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_CLASS := SHARED_LIBRARIES
 LOCAL_MULTILIB := 32
 include $(BUILD_SHARED_LIBRARY)
+
+# StopWatch(const char*, int, uint32_t) shim for hwcomposer.mt8127.so.
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := shim_hwc.cpp
+LOCAL_SHARED_LIBRARIES := libutils
+LOCAL_MODULE := libshim_hwc
+LOCAL_MODULE_TAGS := optional
+LOCAL_MODULE_CLASS := SHARED_LIBRARIES
+LOCAL_MULTILIB := 32
+include $(BUILD_SHARED_LIBRARY)

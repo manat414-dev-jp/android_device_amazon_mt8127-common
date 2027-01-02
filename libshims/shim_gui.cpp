@@ -2,6 +2,7 @@
 
 #include <new>
 #include <stdint.h>
+#include <unistd.h>
 
 #include <gui/BufferQueue.h>
 #include <gui/SurfaceComposerClient.h>
@@ -59,6 +60,18 @@ extern "C" void* _ZN7android13GraphicBufferC1EP19ANativeWindowBufferb(
 // Consumed by: libshowlogo.so (kpoc_charger passes 0xffffffffu = TIMEOUT_NEVER = -1).
 extern "C" int32_t _ZN7android5Fence4waitEj(void* self, uint32_t timeout) {
     return static_cast<android::Fence*>(self)->wait(static_cast<int>(timeout));
+}
+
+// Legacy Lollipop: Fence::~Fence()
+// Consumed by: libgui_ext.so (libMtkOmxVdec.so) and libshowlogo.so.
+// Pie Fence uses `~Fence() = default;` (inlined, not exported by libui.so).
+// Verified Pie layout in libui.so (FenceC1Ei): mCount@+0x0, mFenceFd@+0x4.
+extern "C" void _ZN7android5FenceD1Ev(void* self) {
+    int* fd = reinterpret_cast<int*>(static_cast<char*>(self) + 4);
+    if (*fd >= 0) {
+        close(*fd);
+        *fd = -1;
+    }
 }
 
 // Legacy Lollipop:

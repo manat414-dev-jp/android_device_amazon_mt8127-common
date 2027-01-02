@@ -140,7 +140,7 @@ BLOCK_BASED_OTA := true
 # USB mass storage LUN sysfs path (TODO: verify exact musb instance path at runtime)
 TARGET_USE_CUSTOM_LUN_FILE_PATH := /sys/devices/platform/mt_usb/musb-hdrc.0.auto/gadget/lun%d/file
 
-# Shims (TARGET_LD_SHIM_LIBS, 21/21 entries audited against Fire OS 55.6.5.9 ELFs)
+# Shims (TARGET_LD_SHIM_LIBS, 22 entries audited against Fire OS 55.6.5.9 ELFs)
 # IMPORTANT: bionic/linker/linker.cpp splits on " :", so NEVER join multiple shims
 # with ":" — use separate space-separated target|shim entries.
 # Re-verify symbol signatures against Android 9 (Pie) bionic/frameworks after build.
@@ -164,6 +164,7 @@ TARGET_LD_SHIM_LIBS := \
     /system/lib/libdrmplayreadydecryptor.so|libshim_playready.so \
     /system/vendor/lib/mediadrm/libplayreadydrmplugin.so|libshim_playready.so \
     /system/vendor/lib/libwvm.so|libshim_libwvm.so \
+    /system/lib/hw/hwcomposer.mt8127.so|libshim_hwc.so \
     /system/vendor/lib/hw/android.hardware.graphics.mapper@2.0-impl.so|libshim_mapper.so \
     /system/vendor/lib/mediadrm/libwvdrmengine.so|libshim_crypto.so
 

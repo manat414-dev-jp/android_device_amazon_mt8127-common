@@ -75,7 +75,7 @@ on init
     chmod 0660 /dev/MTK_SMI
     chown system drmrpc /dev/MTK_SMI
     chmod 0660 /dev/mtk_sched
-    chown system media /dev/mtk_sched
+    chown system drmrpc /dev/mtk_sched
     chmod 0660 /dev/mtk_disp
     chown system graphics /dev/mtk_disp
     chmod 0440 /dev/mtk_ovl
@@ -85,7 +85,7 @@ on init
 
     # Bandwidth control
     chmod 0664 /sys/bus/platform/drivers/mem_bw_ctrl/concurrency_scenario
-    chown system media /sys/bus/platform/drivers/mem_bw_ctrl/concurrency_scenario
+    chown system drmrpc /sys/bus/platform/drivers/mem_bw_ctrl/concurrency_scenario
 
     # Input / BT SCO CVSD
     chown system net_bt_admin /dev/uinput
@@ -123,7 +123,6 @@ on fs
     write /proc/bootprof "INIT:eMMC:Mount_START"
     mount_all /fstab.mt8127
     write /proc/bootprof "INIT:eMMC:Mount_END"
-    setprop ro.crypto.fuse_sdcard true
 
 on post-fs
     swapon_all /fstab.mt8127
@@ -238,7 +237,8 @@ on property:vold.decrypt=trigger_restart_framework
     start nvram_daemon
 
 on property:init.svc.servicemanager=restarting
-    restart aal
+    # aal disabled in Pie (libskia.so & Transaction API removed; persist.sys.aal.function=0)
+    # restart aal
     restart pq
 
 on property:init.svc.bootanim=running
@@ -339,10 +339,12 @@ service thermald /system/bin/thermald
     user system
     group system
 
-service aal /system/bin/aal
-    class core
-    user system
-    group system graphics
+# Disabled on LineageOS 16.0 (Pie): /system/bin/aal and libaal.so require libskia.so
+# and removed SurfaceControl/SurfaceComposerClient Transaction APIs; persist.sys.aal.function=0.
+# service aal /system/bin/aal
+#     class core
+#     user system
+#     group system graphics
 
 service pq /system/bin/pq
     class main
@@ -369,6 +371,8 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
     # and drops to user wifi (groups: wifi, inet, keystore).
     # user wifi
     # group wifi inet keystore
+    interface android.hardware.wifi.supplicant@1.0::ISupplicant default
+    interface android.hardware.wifi.supplicant@1.1::ISupplicant default
     class main
     socket wpa_wlan0 dgram 660 wifi wifi
     disabled

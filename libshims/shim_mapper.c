@@ -117,6 +117,11 @@ int hw_get_module(const char* id, const struct hw_module_t** module) {
 
 native_handle_t* native_handle_clone(const native_handle_t* handle) {
     if (is_mtk_fb_handle(handle)) {
+        if (handle->data[MTK_FB_PID_DATA_INDEX] != (int)getpid()) {
+            ALOGW("MTK FB handle cloned across processes! creator_pid=%d current_pid=%d fb_fd=%d",
+                  handle->data[MTK_FB_PID_DATA_INDEX], (int)getpid(),
+                  handle->data[MTK_FB_FD_DATA_INDEX]);
+        }
         if (handle->data[MTK_FB_FD_DATA_INDEX] < 0) {
             ALOGE("MTK FB handle has invalid fb_fd=%d", handle->data[MTK_FB_FD_DATA_INDEX]);
             return NULL;

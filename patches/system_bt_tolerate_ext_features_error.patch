@@ -1,5 +1,5 @@
 diff --git a/hci/src/hci_packet_parser.cc b/hci/src/hci_packet_parser.cc
-index a6b61f0..3d3523c 100644
+index 3f4e46c..c213a12 100644
 --- a/hci/src/hci_packet_parser.cc
 +++ b/hci/src/hci_packet_parser.cc
 @@ -128,6 +128,15 @@ static void parse_read_local_extended_features_response(
@@ -18,3 +18,64 @@ index a6b61f0..3d3523c 100644
    CHECK(stream != NULL);
  
    STREAM_TO_UINT8(*page_number_ptr, stream);
+@@ -189,7 +198,9 @@ static void parse_ble_read_resolving_list_size_response(
+     BT_HDR* response, uint8_t* resolving_list_size_ptr) {
+   uint8_t* stream = read_command_complete_header(
+       response, HCI_BLE_READ_RESOLVING_LIST_SIZE, 1 /* bytes after */);
+-  STREAM_TO_UINT8(*resolving_list_size_ptr, stream);
++  if (stream) {
++    STREAM_TO_UINT8(*resolving_list_size_ptr, stream);
++  }
+ 
+   buffer_allocator->free(response);
+ }
+@@ -198,7 +209,9 @@ static void parse_ble_read_suggested_default_data_length_response(
+     BT_HDR* response, uint16_t* ble_default_packet_length_ptr) {
+   uint8_t* stream = read_command_complete_header(
+       response, HCI_BLE_READ_DEFAULT_DATA_LENGTH, 2 /* bytes after */);
+-  STREAM_TO_UINT16(*ble_default_packet_length_ptr, stream);
++  if (stream) {
++    STREAM_TO_UINT16(*ble_default_packet_length_ptr, stream);
++  }
+ 
+   buffer_allocator->free(response);
+ }
+@@ -209,10 +222,12 @@ static void parse_ble_read_maximum_data_length_response(
+     uint16_t* ble_supported_max_rx_time) {
+   uint8_t* stream = read_command_complete_header(
+       response, HCI_BLE_READ_MAXIMUM_DATA_LENGTH, 8 /* bytes after */);
+-  STREAM_TO_UINT16(*ble_supported_max_tx_octets, stream);
+-  STREAM_TO_UINT16(*ble_supported_max_tx_time, stream);
+-  STREAM_TO_UINT16(*ble_supported_max_rx_octets, stream);
+-  STREAM_TO_UINT16(*ble_supported_max_rx_time, stream);
++  if (stream) {
++    STREAM_TO_UINT16(*ble_supported_max_tx_octets, stream);
++    STREAM_TO_UINT16(*ble_supported_max_tx_time, stream);
++    STREAM_TO_UINT16(*ble_supported_max_rx_octets, stream);
++    STREAM_TO_UINT16(*ble_supported_max_rx_time, stream);
++  }
+ 
+   buffer_allocator->free(response);
+ }
+@@ -222,7 +237,9 @@ static void parse_ble_read_maximum_advertising_data_length(
+   uint8_t* stream = read_command_complete_header(
+       response, HCI_LE_READ_MAXIMUM_ADVERTISING_DATA_LENGTH,
+       2 /* bytes after */);
+-  STREAM_TO_UINT16(*ble_maximum_advertising_data_length_ptr, stream);
++  if (stream) {
++    STREAM_TO_UINT16(*ble_maximum_advertising_data_length_ptr, stream);
++  }
+ 
+   buffer_allocator->free(response);
+ }
+@@ -232,7 +249,9 @@ static void parse_ble_read_number_of_supported_advertising_sets(
+   uint8_t* stream = read_command_complete_header(
+       response, HCI_LE_READ_NUMBER_OF_SUPPORTED_ADVERTISING_SETS,
+       1 /* bytes after */);
+-  STREAM_TO_UINT8(*ble_number_of_supported_advertising_sets_ptr, stream);
++  if (stream) {
++    STREAM_TO_UINT8(*ble_number_of_supported_advertising_sets_ptr, stream);
++  }
+ 
+   buffer_allocator->free(response);
+ }

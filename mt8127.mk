@@ -123,13 +123,12 @@ PRODUCT_PACKAGES += \
     android.hardware.drm@1.0-impl \
     android.hardware.drm@1.0-service
 
-# Graphics / Display (allocator/mapper MUST be passthrough arch="32" on Mali-450 r4p0;
-# composer@2.1 omitted because TARGET_USES_HWC2 := false compiles SurfaceFlinger_hwc1,
-# which opens hwcomposer.mt8127.so directly — running both double-opens the HWC 1.3 HAL)
+# Graphics / Display (allocator/mapper/composer MUST be passthrough arch="32" on Mali-450 r4p0
+# so MTK FB handle data[14] stays valid in-process inside SurfaceFlinger; omit
+# composer@2.1-service and keep composer@2.1-impl to wrap HWC 1.3 via HWC2On1Adapter)
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-impl \
     android.hardware.graphics.composer@2.1-impl \
-    android.hardware.graphics.composer@2.1-service \
     android.hardware.graphics.mapper@2.0-impl \
     libion
 
@@ -195,7 +194,8 @@ PRODUCT_PACKAGES += \
     libshim_liblog \
     libshim_libwvm \
     libshim_mapper \
-    libshim_playready
+    libshim_playready \
+    libshim_hwc
 
 # Network & IPv6 tethering
 PRODUCT_PACKAGES += \
