@@ -1,7 +1,7 @@
 LOCAL_PATH := $(call my-dir)
 
 # Open-source ABI shims for Fire OS 55.6.5.9 (Android 5.1.1 / API 22) MTK & Amazon blobs.
-# Loaded via TARGET_LD_SHIM_LIBS in BoardConfigCommon.mk (LOS 15.1).
+# Loaded via TARGET_LD_SHIM_LIBS in BoardConfigCommon.mk (LOS 16.0).
 #
 # NOTE: bionic/linker/linker.cpp:parse_LD_SHIM_LIBS() splits on " :"!
 # Never join multiple shims for one library with ':'; use separate space-separated
@@ -65,10 +65,11 @@ LOCAL_MULTILIB := 32
 include $(BUILD_SHARED_LIBRARY)
 
 # Skia compatibility shims for libaal.so (split from libshim_gui to avoid pulling
-# libskia.so into kpoc_charger / media.omx).
+# libhwui.so/Skia into kpoc_charger / media.omx). In Android 9 (Pie), libskia is a
+# cc_library_static linked whole into shared libhwui.so (SK_API symbols exported).
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := shim_skia.cpp
-LOCAL_SHARED_LIBRARIES := libskia liblog
+LOCAL_SHARED_LIBRARIES := libhwui liblog
 LOCAL_MODULE := libshim_skia
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_CLASS := SHARED_LIBRARIES
@@ -96,10 +97,11 @@ LOCAL_MULTILIB := 32
 include $(BUILD_SHARED_LIBRARY)
 
 # Legacy Widevine L3 (libwvm.so) MediaBufferGroup / ReadOptions shims.
+# In Android 9 (Pie), MediaBufferGroup & MediaTrack::ReadOptions moved to libmediaextractor.
 include $(CLEAR_VARS)
 LOCAL_C_INCLUDES += frameworks/av
 LOCAL_SRC_FILES := shim_libwvm.cpp
-LOCAL_SHARED_LIBRARIES := libstagefright_foundation liblog libmedia
+LOCAL_SHARED_LIBRARIES := libmediaextractor libstagefright_foundation liblog libmedia
 LOCAL_MODULE := libshim_libwvm
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_CLASS := SHARED_LIBRARIES

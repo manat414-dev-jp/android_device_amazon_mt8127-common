@@ -1,49 +1,43 @@
-diff --git a/graphics/allocator/2.0/default/Gralloc0Allocator.cpp b/graphics/allocator/2.0/default/Gralloc0Allocator.cpp
-index 3b62bb3..ace1025 100644
---- a/graphics/allocator/2.0/default/Gralloc0Allocator.cpp
-+++ b/graphics/allocator/2.0/default/Gralloc0Allocator.cpp
+diff --git a/graphics/allocator/2.0/utils/passthrough/include/allocator-passthrough/2.0/Gralloc0Hal.h b/graphics/allocator/2.0/utils/passthrough/include/allocator-passthrough/2.0/Gralloc0Hal.h
+index 6c179be..734a08f 100644
+--- a/graphics/allocator/2.0/utils/passthrough/include/allocator-passthrough/2.0/Gralloc0Hal.h
++++ b/graphics/allocator/2.0/utils/passthrough/include/allocator-passthrough/2.0/Gralloc0Hal.h
 @@ -23,6 +23,7 @@
+ #include <cstring>  // for strerror
  
- #include <string.h>
- 
+ #include <allocator-hal/2.0/AllocatorHal.h>
 +#include <cutils/native_handle.h>
+ #include <hardware/gralloc.h>
  #include <log/log.h>
+ #include <mapper-passthrough/2.0/GrallocBufferDescriptor.h>
+@@ -116,6 +117,9 @@ class Gralloc0HalImpl : public Hal {
  
- namespace android {
-@@ -35,6 +36,24 @@ namespace implementation {
- using android::hardware::graphics::mapper::V2_0::implementation::
-     grallocDecodeBufferDescriptor;
- 
-+namespace {
-+
-+// MTK gralloc.mt8127.so allocates framebuffer handles (PRIV_FLAGS_FRAMEBUFFER)
-+// with numFds=1, numInts=22, data[0]=-1, data[1]=0x03141592, flags at data[2].
-+// Calling mDevice->free() on them clears bufferMask so all FramebufferSurface
-+// slots alias physical slot 0.
-+bool isMtkFramebufferHandle(const native_handle_t* h) {
-+    return h != nullptr &&
-+           h->version == static_cast<int>(sizeof(native_handle_t)) &&
-+           h->numFds == 1 &&
-+           h->numInts == 22 &&
-+           h->data[0] == -1 &&
-+           h->data[1] == 0x03141592 &&
-+           (h->data[2] & 1) != 0;
-+}
-+
-+}  // namespace
-+
- Gralloc0Allocator::Gralloc0Allocator(const hw_module_t* module) {
-     int result = gralloc_open(module, &mDevice);
-     if (result) {
-@@ -103,7 +122,10 @@ Return<void> Gralloc0Allocator::allocate(const BufferDescriptor& descriptor,
- 
-     // free the buffers
-     for (const auto& buffer : buffers) {
--        mDevice->free(mDevice, buffer.getNativeHandle());
-+        const native_handle_t* handle = buffer.getNativeHandle();
-+        if (!isMtkFramebufferHandle(handle)) {
-+            mDevice->free(mDevice, handle);
-+        }
+     void freeBuffers(const std::vector<const native_handle_t*>& buffers) override {
+         for (auto buffer : buffers) {
++            if (isMtkFramebufferHandle(buffer)) {
++                continue;
++            }
+             int result = mDevice->free(mDevice, buffer);
+             if (result != 0) {
+                 ALOGE("failed to free buffer %p: %d", buffer, result);
+@@ -124,6 +128,20 @@ class Gralloc0HalImpl : public Hal {
      }
  
-     return Void();
+    protected:
++    // MTK gralloc.mt8127.so allocates framebuffer handles (PRIV_FLAGS_FRAMEBUFFER)
++    // with numFds=1, numInts=22, data[0]=-1, data[1]=0x03141592, flags at data[2].
++    // Calling mDevice->free() on them clears bufferMask so all FramebufferSurface
++    // slots alias physical slot 0.
++    static bool isMtkFramebufferHandle(const native_handle_t* h) {
++        return h != nullptr &&
++               h->version == static_cast<int>(sizeof(native_handle_t)) &&
++               h->numFds == 1 &&
++               h->numInts == 22 &&
++               h->data[0] == -1 &&
++               h->data[1] == 0x03141592 &&
++               (h->data[2] & 1) != 0;
++    }
++
+     Error allocateOneBuffer(const mapper::V2_0::IMapper::BufferDescriptorInfo& info,
+                             const native_handle_t** outBuffer, uint32_t* outStride) {
+         if (info.layerCount > 1 || (info.usage >> 32) != 0) {

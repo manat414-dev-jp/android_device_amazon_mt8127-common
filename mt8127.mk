@@ -90,9 +90,9 @@ PRODUCT_COPY_FILES += \
 # as binaries in this tree; nvram_daemon initializes /data/nvram/APCFG/APRDEB/ at boot.
 
 # LineageOS 16.0 (Android 9 / Pie) HIDL HALs for legacy non-Treble 32-bit MT8127
-# ConfigStore (mandatory for SurfaceFlinger; TODO(LOS 16.0): check @1.1-service availability)
+# ConfigStore (mandatory for SurfaceFlinger; @1.0-service was removed in LOS 16.0 / Pie)
 PRODUCT_PACKAGES += \
-    android.hardware.configstore@1.0-service
+    android.hardware.configstore@1.1-service
 
 # Audio (@2.0 passthrough; legacy audio.primary.mt8127.so from local stock dump)
 PRODUCT_PACKAGES += \
@@ -128,6 +128,8 @@ PRODUCT_PACKAGES += \
 # which opens hwcomposer.mt8127.so directly — running both double-opens the HWC 1.3 HAL)
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-impl \
+    android.hardware.graphics.composer@2.1-impl \
+    android.hardware.graphics.composer@2.1-service \
     android.hardware.graphics.mapper@2.0-impl \
     libion
 
@@ -172,11 +174,10 @@ PRODUCT_PACKAGES += \
     wpa_supplicant \
     wificond
 
-# Health (LOS 16.0 / Android 9 Pie transitioned from healthd/libhealthd.lineage toward
-# android.hardware.health@2.0. Keep healthd + libhealthd.lineage commented or swap after
-# verifying which module LOS 16.0 ships in system/core/healthd & hardware/interfaces/health.)
+# Health (LOS 16.0 / Android 9 Pie: android.hardware.health@2.0-impl is a cc_library_static
+# linked into android.hardware.health@2.0-service; libhealthd.lineage is only added when
+# WITH_LINEAGE_CHARGER=true in vendor/lineage/config/common_mobile.mk.)
 PRODUCT_PACKAGES += \
-    android.hardware.health@2.0-impl \
     android.hardware.health@2.0-service
 # Legacy fallback if health@2.0-service is unavailable or needs custom board hooks:
 # PRODUCT_PACKAGES += \
@@ -230,6 +231,7 @@ PRODUCT_PACKAGES += \
 # Dropped tablet-7in-hdpi-1024-dalvik-heap.mk (80m/384m), which previously shadowed 96m/256m.
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.carrier=wifi-only \
+    ro.sys.sdcardfs=true \
     ro.config.low_ram=true \
     dalvik.vm.heapstartsize=8m \
     dalvik.vm.heapgrowthlimit=96m \

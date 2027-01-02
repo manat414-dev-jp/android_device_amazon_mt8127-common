@@ -68,8 +68,9 @@ TARGET_KERNEL_CONFIG ?= lineage_austin_defconfig
 # Do NOT silently fall back to GCC 4.9+. If missing after repo sync, install/provide a local
 # arm-eabi-4.8 toolchain and override KERNEL_TOOLCHAIN on the command line or below, e.g.:
 #   KERNEL_TOOLCHAIN ?= /path/to/arm-eabi-4.8/bin
+TARGET_KERNEL_CLANG_COMPILE := false
 TARGET_KERNEL_CROSS_COMPILE_PREFIX := arm-eabi-
-KERNEL_TOOLCHAIN ?= $(CURDIR)/prebuilts/gcc/linux-x86/arm/$(TARGET_KERNEL_CROSS_COMPILE_PREFIX)4.8/bin
+KERNEL_TOOLCHAIN ?= $(abspath $(CURDIR)/../toolchain/arm-eabi-4.8/bin)
 
 # Compiler flags for legacy MTK HALs/headers
 # Removed for Oreo/Pie Soong/Make consistency (set per-module if needed):
@@ -110,13 +111,13 @@ BOARD_BLUETOOTH_BDROID_BUILDCFG_INCLUDE_DIR := $(DEVICE_COMMON)/bluetooth
 # Obsolete dead flags removed (verified unreferenced in Oreo/Pie; see gpu_src_audit.md):
 #   BOARD_EGL_NEEDS_HANDLE_VALUE, BOARD_USES_LEGACY_MMAP,
 #   TARGET_DISPLAY_USE_RETIRE_FENCE, TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS.
-# TODO(LOS 16.0): Verify TARGET_USES_HWC2 := false (SurfaceFlinger_hwc1) still exists in
-# frameworks/native on lineage-16.0; otherwise migrate to hwc2on1 + composer@2.1.
+# Pie removed SurfaceFlinger_hwc1; HWC 1.3 (hwcomposer.mt8127.so) runs via
+# composer@2.1 HWC2On1Adapter (see mt8127.mk & manifest.xml).
 BOARD_EGL_CFG := $(DEVICE_COMMON)/configs/egl.cfg
 USE_OPENGL_RENDERER := true
 TARGET_USES_OVERLAY := true
 TARGET_USES_ION := true
-TARGET_USES_HWC2 := false
+TARGET_USES_HWC2 := true
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 MAX_EGL_CACHE_KEY_SIZE := 12*1024
 MAX_EGL_CACHE_SIZE := 1024*1024
@@ -131,8 +132,9 @@ USE_XML_AUDIO_POLICY_CONF := 1
 
 # Filesystems & common partition flags (exact sizes set in device BoardConfig.mk)
 BOARD_FLASH_BLOCK_SIZE := 131072
-# Disabled: cache partition size not confirmed from physical GPT; match cm14
-# BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
+# Confirmed from live Fire 7 (austin) /proc/partitions: mmcblk0p12 = 256000 * 1024 = 262144000 B (250 MiB)
+BOARD_CACHEIMAGE_PARTITION_SIZE := 262144000
+BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 TARGET_USERIMAGES_USE_EXT4 := true
 BLOCK_BASED_OTA := true
 # USB mass storage LUN sysfs path (TODO: verify exact musb instance path at runtime)

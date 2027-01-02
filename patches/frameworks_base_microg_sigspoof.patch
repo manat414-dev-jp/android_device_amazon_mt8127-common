@@ -1,8 +1,8 @@
 diff --git a/core/res/AndroidManifest.xml b/core/res/AndroidManifest.xml
-index 5025578f..cad3e86b 100644
+index d23501a8..d6f9194f 100644
 --- a/core/res/AndroidManifest.xml
 +++ b/core/res/AndroidManifest.xml
-@@ -3563,6 +3563,13 @@
+@@ -3947,6 +3947,13 @@
      <permission android:name="android.permission.MODIFY_THEME_OVERLAY"
                  android:protectionLevel="signature" />
  
@@ -17,33 +17,27 @@ index 5025578f..cad3e86b 100644
      <permission android:name="android.permission.INSTANT_APP_FOREGROUND_SERVICE"
          android:protectionLevel="signature|development|instant|appop" />
 diff --git a/core/res/res/values/strings.xml b/core/res/res/values/strings.xml
-index a65176ff..3b7925cf 100644
+index 29af7d71..d656a5a7 100644
 --- a/core/res/res/values/strings.xml
 +++ b/core/res/res/values/strings.xml
-@@ -4667,4 +4667,9 @@
- 
+@@ -4919,6 +4919,11 @@
      <!-- Popup window default title to be read by a screen reader-->
      <string name="popup_window_default_title">Popup Window</string>
-+
+ 
 +    <!-- Title of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
 +    <string name="permlab_fakePackageSignature">Spoof package signature</string>
 +    <!-- Description of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
 +    <string name="permdesc_fakePackageSignature">Allows the app to pretend to be a different app. Malicious applications might be able to use this to access private application data. Legitimate uses include an emulator pretending to be what it emulates. Grant this permission with caution only!</string>
- </resources>
++
+     <!-- Format string for indicating there is more content in a slice view -->
+     <string name="slice_more_content">+ <xliff:g id="number" example="5">%1$d</xliff:g></string>
+ 
 diff --git a/services/core/java/com/android/server/pm/PackageManagerService.java b/services/core/java/com/android/server/pm/PackageManagerService.java
-index 743d469a..b3469e76 100644
+index 63bff111..6cdcf7b7 100644
 --- a/services/core/java/com/android/server/pm/PackageManagerService.java
 +++ b/services/core/java/com/android/server/pm/PackageManagerService.java
-@@ -3977,12 +3977,32 @@ public class PackageManagerService extends IPackageManager.Stub
-             return null;
-         }
- 
-+        packageInfo = mayFakeSignature(p, packageInfo, permissions);
-+
-         packageInfo.packageName = packageInfo.applicationInfo.packageName =
-                 resolveExternalPackageNameLPr(p);
- 
-         return packageInfo;
+@@ -4068,6 +4068,30 @@ public class PackageManagerService extends IPackageManager.Stub
+         return Optional.of(fakeSignature);
      }
  
 +    private PackageInfo mayFakeSignature(PackageParser.Package p, PackageInfo pi,
@@ -53,8 +47,14 @@ index 743d469a..b3469e76 100644
 +                    && p.applicationInfo.targetSdkVersion > Build.VERSION_CODES.LOLLIPOP_MR1
 +                    && p.mAppMetaData != null) {
 +                String sig = p.mAppMetaData.getString("fake-signature");
-+                if (sig != null) {
++                if (!TextUtils.isEmpty(sig)) {
 +                    pi.signatures = new Signature[] {new Signature(sig)};
++                    pi.signingInfo = new SigningInfo(
++                            new SigningDetails(
++                                    pi.signatures,
++                                    SigningDetails.SignatureSchemeVersion.SIGNING_BLOCK_V3,
++                                    null,
++                                    null));
 +                }
 +            }
 +        } catch (Throwable t) {
@@ -64,6 +64,15 @@ index 743d469a..b3469e76 100644
 +        return pi;
 +    }
 +
-     @Override
-     public void checkPackageStartable(String packageName, int userId) {
-         final int callingUid = Binder.getCallingUid();
+     private PackageInfo generatePackageInfo(PackageSetting ps, int flags, int userId) {
+         if (!sUserManager.exists(userId)) return null;
+         if (ps == null) {
+@@ -4124,6 +4148,8 @@ public class PackageManagerService extends IPackageManager.Stub
+                 return null;
+             }
+ 
++            mayFakeSignature(p, packageInfo, permissions);
++
+             packageInfo.packageName = packageInfo.applicationInfo.packageName =
+                     resolveExternalPackageNameLPr(p);
+             generateFakeSignature(p).ifPresent(fakeSignature -> {

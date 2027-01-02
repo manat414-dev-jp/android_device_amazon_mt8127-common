@@ -4,11 +4,12 @@
 
 #include <log/log.h>
 
-// Real LOS 15.1 libskia.so symbols (verified via arm-linux-androideabi-nm -D):
+// Real LOS 16.0 (Pie) Skia symbols exported from libhwui.so (libskia is cc_library_static
+// linked whole into libhwui with -DSKIA_DLL -DSKIA_IMPLEMENTATION=1; SK_API exports both):
 //   _ZN8SkBitmap14tryAllocPixelsEPNS_9AllocatorE
 //   _ZN8SkCanvas9drawColorEj11SkBlendMode
 //
-// Split into libshim_skia so libaal.so can pull it without adding libskia.so (5.8 MB)
+// Split into libshim_skia so libaal.so can pull it without adding libhwui.so
 // to kpoc_charger or media.omx.
 extern "C" bool _ZN8SkBitmap14tryAllocPixelsEPNS_9AllocatorE(void* self, void* allocator);
 extern "C" void _ZN8SkCanvas9drawColorEj11SkBlendMode(void* self, uint32_t color, int mode);
