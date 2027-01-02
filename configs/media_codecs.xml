@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-     Media codecs configuration for Amazon MT8127 (Fire OS 55.6.5.9 / LineageOS 15.1).
-     Grounded strictly in stock /system/etc/media_codecs.xml and verified libMtkOmx*.so binaries.
-     Removed cm14's bogus media_codecs_ffmpeg.xml include and "1088h1920" typo.
+     Media codecs configuration for Amazon MT8127 (LineageOS 16.0 / Android 9).
+     SW video codec mode: MTK legacy Lollipop OMX video decoders/encoders are
+     commented out so Android uses AOSP software codecs (OMX.google.*) reliably.
+     Audio MP3 HW decoder (OMX.MTK.AUDIO.DECODER.MP3) is retained.
 -->
 <MediaCodecs>
     <Decoders>
@@ -10,6 +11,7 @@
             <Quirk name="decoder-lies-about-number-of-channels" />
             <Quirk name="supports-multiple-frames-per-input-buffer" />
         </MediaCodec>
+        <!-- Disabled in favor of AOSP SW video decoders (matches Yanny57 MT8127 approach):
         <MediaCodec name="OMX.MTK.VIDEO.DECODER.MPEG4" type="video/mp4v-es">
             <Limit name="size" min="16x16" max="1920x1088" />
             <Quirk name="requires-allocate-on-input-ports" />
@@ -54,10 +56,11 @@
             <Quirk name="requires-allocate-on-output-ports" />
             <Feature name="adaptive-playback" />
         </MediaCodec>
+        -->
     </Decoders>
 
     <Encoders>
-        <!-- TODO: Verify MTK HW encoder stability on LOS 15.1 (Yanny57 used SW encoding on 18.1). -->
+        <!-- Disabled in favor of AOSP SW video encoders (matches Yanny57 MT8127 approach):
         <MediaCodec name="OMX.MTK.VIDEO.ENCODER.H263" type="video/3gpp">
             <Limit name="size" min="176x144" max="176x144" />
             <Limit name="alignment" value="16x16" />
@@ -72,6 +75,7 @@
             <Quirk name="requires-allocate-on-input-ports" />
             <Quirk name="requires-allocate-on-output-ports" />
         </MediaCodec>
+        -->
     </Encoders>
 
     <Include href="media_codecs_google_audio.xml" />
