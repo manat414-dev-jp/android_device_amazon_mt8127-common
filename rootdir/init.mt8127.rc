@@ -129,6 +129,8 @@ on post-fs
     # Swap in 1 page at a time for low-RAM responsiveness; favor ZRAM over page cache drops
     write /proc/sys/vm/page-cluster 0
     write /proc/sys/vm/swappiness 100
+    # Keep KSM disabled during boot to reduce CPU contention with bootanimation
+    write /sys/kernel/mm/ksm/run 0
 
 on post-fs-data
     # NVRAM (restricted vs cm14's 0777; TODO: verify runtime access for audio/wifi/bt)
@@ -146,6 +148,8 @@ on post-fs-data
     mkdir /data/misc/dhcp 0770 dhcp wifi
     mkdir /data/misc/wide-dhcpv6 0770 dhcp wifi
     chown wifi wifi /data/misc/wifi
+    # Seed wpa_supplicant.conf on fresh /data (do not overwrite saved networks)
+    exec - wifi wifi -- /system/bin/sh -c "if [ ! -f /data/misc/wifi/wpa_supplicant.conf ]; then cp /system/etc/wifi/wpa_supplicant.conf /data/misc/wifi/wpa_supplicant.conf && chmod 0660 /data/misc/wifi/wpa_supplicant.conf; fi"
     chown dhcp wifi /data/misc/dhcp
     chown dhcp wifi /data/misc/wide-dhcpv6
     chmod 0660 /data/misc/wifi/p2p_supplicant.conf

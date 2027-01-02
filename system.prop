@@ -76,3 +76,13 @@ ro.recovery.wl.maxstore=524288
 
 # Bring-up safeguard (remove once stable): prevent RescueParty reboot-to-recovery on boot loops
 persist.sys.disable_rescue=true
+
+# Bluetooth: fallback address required by bluetooth@1.0 VendorInterface::Open()
+# (libbt-vendor.so still loads real hardware MAC from NVRAM on MT6627)
+persist.service.bdroid.bdaddr=22:22:67:c6:69:73
+
+# Low-RAM bootanimation & dex2oat tuning (reduce CPU/ZRAM contention on 1 GB Cortex-A7)
+dalvik.vm.boot-dex2oat-threads=2
+dalvik.vm.dex2oat-threads=2
+dalvik.vm.image-dex2oat-threads=2
+dalvik.vm.dex2oat-Xmx=256m
