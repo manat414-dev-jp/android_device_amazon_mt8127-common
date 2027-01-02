@@ -32,7 +32,7 @@ LINEAGE_ROOT="$MY_DIR"/../../..
 HELPER="$LINEAGE_ROOT"/vendor/lineage/build/tools/extract_utils.sh
 if [ ! -f "$HELPER" ]; then
     echo "Unable to find LineageOS helper script at $HELPER"
-    echo "Run this script from inside a LineageOS 15.1 source tree."
+    echo "Run this script from inside a LineageOS 16.0 source tree."
     exit 1
 fi
 # shellcheck source=/dev/null

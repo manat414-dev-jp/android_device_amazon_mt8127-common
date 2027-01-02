@@ -1,6 +1,7 @@
 <!--
-    Minimal device compatibility matrix for LineageOS 15.1 (Android 8.1)
+    Minimal device compatibility matrix for LineageOS 16.0 (Android 9 / Pie)
     legacy non-Treble Amazon MT8127 targets.
+    Verify with assemble_vintf / checkvintf once LineageOS 16.0 sync completes.
 -->
 <compatibility-matrix version="1.0" type="device">
     <hal format="hidl" optional="false">

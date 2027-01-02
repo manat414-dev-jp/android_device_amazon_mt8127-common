@@ -1,5 +1,5 @@
 #
-# Copyright (C) 2017-2018 The LineageOS Project
+# Copyright (C) 2017-2019 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -37,9 +37,10 @@ TARGET_CPU_SMP := true
 ARCH_ARM_HAVE_TLS_REGISTER := true
 ARCH_ARM_HAVE_NEON := true
 
-# Non-Treble Oreo 8.1 (keeps stock GPT layout; /vendor -> /system/vendor symlink)
-# PRODUCT_FULL_TREBLE_OVERRIDE is intentionally unset (LOS 15.1 defaults to
-# PRODUCT_FULL_TREBLE := false and PRODUCT_COMPATIBILITY_MATRIX_LEVEL := legacy).
+# Non-Treble Android 9 (Pie) — keeps stock GPT layout (/vendor -> /system/vendor symlink).
+# PRODUCT_FULL_TREBLE_OVERRIDE is intentionally unset so Pie keeps PRODUCT_FULL_TREBLE := false
+# and legacy compatibility matrix behavior. Re-verify build/make/core/config.mk and
+# PRODUCT_COMPATIBILITY_MATRIX_LEVEL after LineageOS 16.0 sync completes.
 TARGET_USES_64_BIT_BINDER := false
 
 # Legacy VINTF manifest and device compatibility matrix
@@ -55,7 +56,7 @@ BOARD_KERNEL_IMAGE_NAME := zImage
 BOARD_KERNEL_BASE := 0x80000000
 BOARD_KERNEL_PAGESIZE := 2048
 # LK injects console=tty0 console=ttyMT3,921600n1 root=/dev/ram, androidboot.*, and lcm=.
-# Keep androidboot.selinux=permissive during bring-up until sepolicy denials are cleared.
+# Keep androidboot.selinux=permissive during bring-up until Pie sepolicy denials are cleared.
 BOARD_KERNEL_CMDLINE := androidboot.hardware=mt8127 androidboot.selinux=permissive
 BOARD_MKBOOTIMG_ARGS := --kernel_offset 0x00008000 --ramdisk_offset 0x04000000 --second_offset 0x00f00000 --tags_offset 0x00000100
 TARGET_KERNEL_SOURCE := $(KERNEL_COMMON)
@@ -63,11 +64,15 @@ TARGET_KERNEL_SOURCE := $(KERNEL_COMMON)
 TARGET_KERNEL_CONFIG ?= lineage_austin_defconfig
 
 # MT8127 3.10 kernel MUST be compiled with GCC 4.8; GCC 4.9+ resets early in boot.
+# Note: LineageOS 16.0 may remove prebuilts/gcc/linux-x86/arm/arm-eabi-4.8/.
+# Do NOT silently fall back to GCC 4.9+. If missing after repo sync, install/provide a local
+# arm-eabi-4.8 toolchain and override KERNEL_TOOLCHAIN on the command line or below, e.g.:
+#   KERNEL_TOOLCHAIN ?= /path/to/arm-eabi-4.8/bin
 TARGET_KERNEL_CROSS_COMPILE_PREFIX := arm-eabi-
-KERNEL_TOOLCHAIN := $(CURDIR)/prebuilts/gcc/linux-x86/arm/$(TARGET_KERNEL_CROSS_COMPILE_PREFIX)4.8/bin
+KERNEL_TOOLCHAIN ?= $(CURDIR)/prebuilts/gcc/linux-x86/arm/$(TARGET_KERNEL_CROSS_COMPILE_PREFIX)4.8/bin
 
 # Compiler flags for legacy MTK HALs/headers
-# Removed for Oreo Soong/Make consistency (set per-module if needed):
+# Removed for Oreo/Pie Soong/Make consistency (set per-module if needed):
 # TARGET_GLOBAL_CFLAGS += -mfpu=neon -mfloat-abi=softfp -DREFRESH_RATE=60 -DMTK_HARDWARE -DADD_LEGACY_ACQUIRE_BUFFER_SYMBOL -DNO_SECURE_DISCARD
 # TARGET_GLOBAL_CPPFLAGS += -mfpu=neon -mfloat-abi=softfp -DMTK_HARDWARE
 
@@ -80,6 +85,7 @@ MALLOC_SVELTE := true
 WITH_DEXPREOPT ?= false
 
 # Wi-Fi (MediaTek MT6627 / CONSYS_8127)
+# TODO(LOS 16.0): Re-verify WPA_SUPPLICANT_VERSION against external/wpa_supplicant_8 after sync.
 BOARD_WLAN_DEVICE := MediaTek
 WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_HOSTAPD_DRIVER := NL80211
@@ -101,16 +107,17 @@ BOARD_BLUETOOTH_DOES_NOT_USE_RFKILL := true
 BOARD_BLUETOOTH_BDROID_BUILDCFG_INCLUDE_DIR := $(DEVICE_COMMON)/bluetooth
 
 # Graphics (ARM Mali-450 MP Utgard, stock libMali.so r4p0-00rel0, GLES 2.0)
+# Obsolete dead flags removed (verified unreferenced in Oreo/Pie; see gpu_src_audit.md):
+#   BOARD_EGL_NEEDS_HANDLE_VALUE, BOARD_USES_LEGACY_MMAP,
+#   TARGET_DISPLAY_USE_RETIRE_FENCE, TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS.
+# TODO(LOS 16.0): Verify TARGET_USES_HWC2 := false (SurfaceFlinger_hwc1) still exists in
+# frameworks/native on lineage-16.0; otherwise migrate to hwc2on1 + composer@2.1.
 BOARD_EGL_CFG := $(DEVICE_COMMON)/configs/egl.cfg
-BOARD_EGL_NEEDS_HANDLE_VALUE := true
 USE_OPENGL_RENDERER := true
 TARGET_USES_OVERLAY := true
 TARGET_USES_ION := true
 TARGET_USES_HWC2 := false
-TARGET_DISPLAY_USE_RETIRE_FENCE := true
-TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS := true
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
-BOARD_USES_LEGACY_MMAP := true
 MAX_EGL_CACHE_KEY_SIZE := 12*1024
 MAX_EGL_CACHE_SIZE := 1024*1024
 
@@ -119,7 +126,7 @@ TARGET_HAS_LEGACY_CAMERA_HAL1 := true
 TARGET_NEEDS_LEGACY_CAMERA_HAL1_DYN_NATIVE_HANDLE := true
 TARGET_USES_MEDIA_EXTENSIONS := true
 
-# Audio (Oreo 8.1 XML audio policy)
+# Audio (XML audio policy)
 USE_XML_AUDIO_POLICY_CONF := 1
 
 # Filesystems & common partition flags (exact sizes set in device BoardConfig.mk)
@@ -131,10 +138,10 @@ BLOCK_BASED_OTA := true
 # USB mass storage LUN sysfs path (TODO: verify exact musb instance path at runtime)
 TARGET_USE_CUSTOM_LUN_FILE_PATH := /sys/devices/platform/mt_usb/musb-hdrc.0.auto/gadget/lun%d/file
 
-# Shims (LOS 15.1 renamed LINKER_FORCED_SHIM_LIBS -> TARGET_LD_SHIM_LIBS)
-# IMPORTANT: bionic/linker/linker.cpp:724 splits on " :", so NEVER join multiple shims
+# Shims (TARGET_LD_SHIM_LIBS, 21/21 entries audited against Fire OS 55.6.5.9 ELFs)
+# IMPORTANT: bionic/linker/linker.cpp splits on " :", so NEVER join multiple shims
 # with ":" — use separate space-separated target|shim entries.
-# Audited against built out/target/product/austin/ ELFs (analysis/audit_shims_symbols.md).
+# Re-verify symbol signatures against Android 9 (Pie) bionic/frameworks after build.
 TARGET_LD_SHIM_LIBS := \
     /system/lib/libaal.so|libshim_gui.so \
     /system/lib/libaal.so|libshim_skia.so \
@@ -169,12 +176,11 @@ TARGET_RECOVERY_LCD_BACKLIGHT_PATH := /sys/class/leds/lcd-backlight/brightness
 RECOVERY_GRAPHICS_USE_LINELENGTH := true
 RECOVERY_FSTAB_VERSION := 2
 
-# SELinux & Seccomp (LOS 15.1 / Oreo 8.1)
-BOARD_SEPOLICY_VERS := 27.0
+# SELinux & Seccomp (LineageOS 16.0 / Android 9 Pie = sepolicy 28.0; kernel 3.10.108 supports up to 30)
+BOARD_SEPOLICY_VERS := 28.0
 BOARD_SEPOLICY_DIRS += $(DEVICE_COMMON)/sepolicy
 BOARD_SECCOMP_POLICY += $(DEVICE_COMMON)/seccomp
-# Note: SELINUX_IGNORE_NEVERALLOWS removed (unreferenced in LOS 15.1 and secilc -m passes
-# cleanly with all plat + nonplat neverallows active).
+# Note: SELINUX_IGNORE_NEVERALLOWS kept unset; audit Pie system/sepolicy neverallows on first build.
 
 # System properties (common loaded before device-specific system.prop)
 TARGET_SYSTEM_PROP += $(DEVICE_COMMON)/system.prop

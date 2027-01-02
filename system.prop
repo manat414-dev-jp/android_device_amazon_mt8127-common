@@ -1,5 +1,5 @@
-# Common system properties for Amazon MT8127 (LineageOS 15.1 / Android 8.1)
-# Grounded in Fire OS 55.6.5.9 build.prop plus Oreo 8.1 compatibility overrides.
+# Common system properties for Amazon MT8127 (LineageOS 16.0 / Android 9 Pie)
+# Grounded in Fire OS 55.6.5.9 build.prop plus Oreo/Pie compatibility overrides.
 
 # Graphics (Mali-450 MP Utgard r4p0, OpenGL ES 2.0)
 ro.opengles.version=131072
@@ -46,7 +46,7 @@ ro.carrier=wifi-only
 ro.config.nocheckin=yes
 
 # USB gadget IDs required by init.mt8127.usb.rc
-# Oreo init skips writes referencing undefined properties.
+# Oreo/Pie init skips writes referencing undefined properties.
 # Google generic IDs used for LineageOS adb/mtp/ptp compatibility; stock Amazon VID is 0x1949.
 ro.usb.vid=18d1
 ro.usb.pid.mtp=4ee1

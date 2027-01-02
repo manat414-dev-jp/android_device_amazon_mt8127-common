@@ -1,5 +1,5 @@
 #
-# Copyright (C) 2017-2018 The LineageOS Project
+# Copyright (C) 2017-2019 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -89,8 +89,8 @@ PRODUCT_COPY_FILES += \
 # Note: Wi-Fi NVRAM calibration files (WIFI / WIFI_CUSTOM) are intentionally not bundled
 # as binaries in this tree; nvram_daemon initializes /data/nvram/APCFG/APRDEB/ at boot.
 
-# LineageOS 15.1 (Android 8.1) HIDL HALs for legacy non-Treble 32-bit MT8127
-# ConfigStore (mandatory in Oreo 8.1 for SurfaceFlinger)
+# LineageOS 16.0 (Android 9 / Pie) HIDL HALs for legacy non-Treble 32-bit MT8127
+# ConfigStore (mandatory for SurfaceFlinger; TODO(LOS 16.0): check @1.1-service availability)
 PRODUCT_PACKAGES += \
     android.hardware.configstore@1.0-service
 
@@ -131,7 +131,7 @@ PRODUCT_PACKAGES += \
     android.hardware.graphics.mapper@2.0-impl \
     libion
 
-# Keymaster (@3.0 passthrough; Oreo 8.1 gatekeeperd provides software gatekeeper fallback)
+# Keymaster (@3.0 passthrough; Pie gatekeeperd provides software gatekeeper fallback)
 PRODUCT_PACKAGES += \
     android.hardware.keymaster@3.0-impl
 
@@ -159,11 +159,10 @@ PRODUCT_PACKAGES += \
 # PRODUCT_PACKAGES += \
 #     android.hardware.sensors@1.0-impl
 
-# USB HAL: LOS 15.1 ships android.hardware.usb@1.0-service (no .basic variant), which only
-# monitors Type-C /sys/class/dual_role_usb/. Intentionally omitted on micro-USB austin
-# (gadget switching is handled directly via init.mt8127.usb.rc).
+# USB HAL: android.hardware.usb@1.0-service monitors Type-C /sys/class/dual_role_usb/.
+# Intentionally omitted on micro-USB austin (gadget switching uses init.mt8127.usb.rc).
 
-# Wi-Fi (MT6627 / conn_soc; media.omx@1.0 is provided by Oreo frameworks/av media.codec)
+# Wi-Fi (MT6627 / conn_soc; media.omx@1.0 is provided by frameworks/av media.codec)
 PRODUCT_PACKAGES += \
     android.hardware.wifi@1.0-service \
     lib_driver_cmd_mt66xx \
@@ -173,9 +172,15 @@ PRODUCT_PACKAGES += \
     wpa_supplicant \
     wificond
 
-# Health (Oreo 8.1 uses healthd + libhealthd.lineage, NOT health@2.1)
+# Health (LOS 16.0 / Android 9 Pie transitioned from healthd/libhealthd.lineage toward
+# android.hardware.health@2.0. Keep healthd + libhealthd.lineage commented or swap after
+# verifying which module LOS 16.0 ships in system/core/healthd & hardware/interfaces/health.)
 PRODUCT_PACKAGES += \
-    libhealthd.lineage
+    android.hardware.health@2.0-impl \
+    android.hardware.health@2.0-service
+# Legacy fallback if health@2.0-service is unavailable or needs custom board hooks:
+# PRODUCT_PACKAGES += \
+#     libhealthd.lineage
 
 # Open-source ABI shims for legacy Fire OS 5.1.1 (API 22) MTK/Amazon blobs
 PRODUCT_PACKAGES += \
@@ -200,9 +205,9 @@ PRODUCT_PACKAGES += \
 # Build timestamp override
 PRODUCT_BUILD_PROP_OVERRIDES += BUILD_UTC_DATE=0
 
-# Temporary bring-up debug: disable ADB auth so live adb logcat works without pre-authorized keys.
-# Uses PRODUCT_SYSTEM_DEFAULT_PROPERTIES (evaluated before vendor/lineage/config/common.mk:34)
-# so uniq-pairs-by-first-component keeps ro.adb.secure=0. Revert to 1 once bring-up is stable.
+# TEMPORARY BRING-UP ONLY: disable ADB auth so live adb logcat works without pre-authorized keys.
+# Uses PRODUCT_SYSTEM_DEFAULT_PROPERTIES (evaluated before vendor/lineage/config/common.mk)
+# so uniq-pairs-by-first-component keeps ro.adb.secure=0. MUST revert to 1 before public release!
 PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
     ro.adb.secure=0
 

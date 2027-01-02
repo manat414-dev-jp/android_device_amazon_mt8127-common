@@ -1,15 +1,21 @@
 <!--
-    Legacy non-Treble VINTF device manifest for LineageOS 15.1 (Android 8.1)
+    Legacy non-Treble VINTF device manifest for LineageOS 16.0 (Android 9 / Pie)
     on Amazon MT8127 (32-bit, Mali-450 r4p0, Fire OS 55.6.5.9 base blobs).
 
+    - target-level is intentionally omitted for legacy non-Treble stock layout
+      (do NOT set target-level="3" unless migrating to full Treble + /vendor partition).
+      Verify with assemble_vintf / checkvintf once LineageOS 16.0 sync completes.
     - graphics.allocator@2.0 and graphics.mapper@2.0 use arch="32" passthrough:
       legacy Mali gralloc framebuffer buffers only work inside the allocating process.
-    - No hardware gatekeeper HAL exists in stock 55.6.5.9 (Oreo gatekeeperd falls back to SW).
+    - No hardware gatekeeper HAL exists in stock 55.6.5.9 (Pie gatekeeperd falls back to SW).
     - No radio/RIL, GNSS (wmt_gps_lna_enable=0), vibrator, or IR HALs on Wi-Fi-only tablet.
-    - graphics.composer@2.1 omitted (TARGET_USES_HWC2 := false; SurfaceFlinger_hwc1 opens
-      hwcomposer.mt8127.so directly).
+    - graphics.composer@2.1 omitted (TARGET_USES_HWC2 := false; verify SurfaceFlinger_hwc1
+      availability in LOS 16.0 frameworks/native — add composer@2.1 if removed).
     - android.hardware.usb@1.0-service omitted (Type-C dual_role_usb only; micro-USB austin).
-    - android.hardware.cas@1.0 declared to match base.mk-installed cas@1.0-service.
+    - android.hardware.cas@1.0 declared to match base.mk-installed cas@1.0-service
+      (TODO(LOS 16.0): confirm build/make/target/product/base.mk still installs it).
+    - android.hardware.health@2.0 declared for Pie health HAL (if switching back to legacy
+      healthd/libhealthd.lineage, remove the health@2.0 entry below).
 -->
 <manifest version="1.0" type="device">
     <hal format="hidl">
@@ -94,6 +100,15 @@
         <version>2.0</version>
         <interface>
             <name>IMapper</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="hidl">
+        <name>android.hardware.health</name>
+        <transport>hwbinder</transport>
+        <version>2.0</version>
+        <interface>
+            <name>IHealth</name>
             <instance>default</instance>
         </interface>
     </hal>
